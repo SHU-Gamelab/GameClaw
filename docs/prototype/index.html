@@ -1,25 +1,31 @@
-﻿<!DOCTYPE html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GameClaw · 我的游戏管家</title>
+﻿<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameClaw · 游戏管家</title>
 <link rel="stylesheet" href="style.css">
 <body>
-<aside>
-<div class="brand"><svg viewBox="0 0 40 40" width="38" fill="#ff7658"><path d="M2 9l13-6-4 9 7 6-4 7-9-6zM38 9L25 3l4 9-7 6 4 7 9-6zM13 28l7-9 7 9-7 10z"/></svg>GameClaw</div>
-<nav id="nav"></nav>
-<div class="smallcap">我的游戏</div>
-<div id="games"></div>
-<div class="bottom">
-<a href="diagnostics/index.html" id="doctor">服务诊断 ↗</a>
-<button onclick="resetAll()">重置演示</button>
-<div class="profile"><span>H</span><div>However<small>本地演示空间</small></div></div>
-</div>
+<aside id="sidebar">
+  <div class="brand"><svg viewBox="0 0 40 40" width="36" fill="#ff7658"><path d="M2 9l13-6-4 9 7 6-4 7-9-6zM38 9L25 3l4 9-7 6 4 7 9-6zM13 28l7-9 7 9-7 10z" fill-rule="nonzero"/></svg>GameClaw</div>
+  <button id="newChat">＋　新对话</button>
+  <h4>游戏助手</h4><div id="games"></div>
+  <h4>最近对话</h4><div id="history"></div>
+  <div class="bottom"><a href="diagnostics/index.html">服务诊断 ↗</a><button id="reset">清除演示记录</button>
+  <div class="profile"><span>H</span>However</div></div>
 </aside>
 <main>
-<header><h2 id="title"></h2><div class="flex"><span class="muted" id="date"></span><span class="demo">交互原型</span></div></header>
-<section id="hero"><canvas id="art"></canvas><div class="shade"></div><div id="brief"></div></section>
-<div id="workspace"></div>
-<footer>模拟数据 · 计划保存在此浏览器 · 不连接游戏或外部模型</footer>
+  <header><button id="menu" aria-label="切换侧栏">☰</button><b id="title">新对话</b><button id="active"></button><span class="badge">交互演示</span></header>
+  <div id="scene"><canvas id="art"></canvas></div>
+  <section id="welcome"><div class="kicker">GAMECLAW　/　游戏管家</div><h1>今天，想让我帮你做什么？</h1></section>
+  <section id="messages" aria-live="polite"></section>
+  <section id="dock">
+    <form id="composer">
+      <textarea id="input" rows="2" placeholder="直接说，比如「帮我跑一下崩铁日常」" aria-label="给游戏管家发消息"></textarea>
+      <div class="line"><select id="scope" aria-label="选择游戏"></select><small>Enter 发送</small><button id="send" aria-label="发送"><svg width="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 21V4M4 12l8-8 8 8"/></svg></button></div>
+    </form>
+    <div id="examples"></div>
+    <footer>模拟对话与任务回执 · 仅保存在本浏览器 · 不会操作真实游戏</footer>
+  </section>
 </main>
-<dialog id="modal"></dialog>
 <script src="landscape.js"></script><script src="app.js"></script>
 </body></html>
