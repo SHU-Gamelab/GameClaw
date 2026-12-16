@@ -1,0 +1,85 @@
+﻿<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GameClaw · 今日工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6fb;color:#202337;font:14px/1.6 "Segoe UI","Microsoft YaHei",sans-serif}header{background:white;border-bottom:1px solid #e6e7ef}header>div,main{width:min(1200px,94%);margin:auto}header>div,.flex,nav,.row,.brand{display:flex;align-items:center;gap:12px}header>div{height:74px;gap:5%}.brand{font:bold 23px Arial;letter-spacing:-1px;gap:9px}.logo{width:36px;height:36px;border-radius:12px;background:#5744e9;display:grid;place-items:center;color:white}.logo svg{width:26px;height:26px}nav{gap:20px;height:100%}button,input,select{font:inherit;color:inherit}button,select{cursor:pointer}button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #dedfeb;background:white;padding:8px 14px;border-radius:10px;font-weight:600;transition:.18s}button:hover{border-color:#8976ed;color:#4932cb;transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait}nav button,.link{border:0;background:none;padding:7px;color:#686e83}nav button{height:100%;border-radius:0;position:relative}nav .on,.link{color:#5844d9}.on:after{content:"";height:3px;background:#6451ed;position:absolute;bottom:0;left:6px;right:6px;border-radius:4px}.end{margin-left:auto}.muted,small{color:#71778c;font-size:13px}.primary{background:#5846dc;color:white;border-color:transparent;box-shadow:0 4px 10px #4b3ec826}.primary:hover{background:#4433c4;color:white}.tag{display:inline-flex;align-items:center;gap:6px;background:#edf0f6;color:#606780;border-radius:7px;padding:4px 9px;font-size:12px;white-space:nowrap}.tag:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.ok{background:#e4f7f0;color:#08785b}.warn{background:#fff1d9;color:#965909}.run{background:#eeeaff;color:#5543d4}
+main{padding:28px 0}.hero{position:relative;isolation:isolate;overflow:hidden;border-radius:22px;background:linear-gradient(106deg,#e4e3ff,#bdbcf7);padding:32px 36px;margin-bottom:23px}.art{position:absolute;z-index:-2;height:100%;width:76%;right:0;top:0}.hero:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#e4e3ff 24%,#e4e3ffcc 38%,transparent 65%);z-index:-1}.kicker{font:bold 12px Arial;color:#5543bd;letter-spacing:2px}h1{font-size:32px;letter-spacing:-1px;margin:12px 0 3px}h2{font-size:18px;margin:0}p{margin:6px 0 16px}.hero p{color:#525479}.grid{display:grid;grid-template-columns:1.9fr 1fr;gap:22px}.panel,dialog{border:1px solid #e6e7ef;background:white;border-radius:19px;box-shadow:0 5px 18px #20245a04;min-width:0}.pad,.row{padding:19px 24px}.row{border-top:1px solid #efeff5;gap:15px;min-height:83px}.row strong,small{display:block}.row strong{font-size:15px}.game{flex:1.25}.detail{flex:1;color:#656a80;font-size:13px}.tile{display:grid;place-items:center;flex:none;width:43px;height:43px;border-radius:13px;color:white}.tile svg{width:29px;height:29px}.status{width:84px}.row button{min-width:80px;font-size:13px}.assistant{display:flex;flex-direction:column}.bubble{background:#f4f4fb;padding:15px 17px;border-radius:4px 15px 15px;line-height:1.9;margin-bottom:10px;white-space:pre-line}.me{background:#ede9ff;margin-left:28px;border-radius:15px 4px 15px 15px}.chat{max-height:235px;overflow:auto}.suggest{margin-top:auto;padding:15px 0;display:flex;gap:8px;flex-wrap:wrap}.suggest button{font-size:13px;padding:6px 11px;font-weight:400;color:#5744b1}.ask{border:1px solid #d8d9ea;background:white;border-radius:13px;padding:8px;display:flex}.ask:focus-within{border-color:#7263ec}input{min-width:0;flex:1;border:none;outline:none;padding:6px}.ask button{padding:7px 10px}footer{padding:16px 0;font-size:12px;color:#71778c}dialog{width:min(460px,94vw);padding:26px;color:inherit}dialog::backdrop{background:#19193966;backdrop-filter:blur(3px)}dialog p{line-height:1.9;white-space:pre-line}select{padding:10px;border:1px solid #ddd;border-radius:8px;width:100%;margin-bottom:15px}.alert{color:#ae382e}.note{background:#f6f5ff;padding:15px;border-radius:10px;margin:14px 0}.wrap{flex-wrap:wrap}svg{vertical-align:middle}button svg{width:17px;height:17px}
+@media(max-width:960px){.grid{grid-template-columns:1fr}.hero:before{background:linear-gradient(90deg,#e4e3ff 25%,#e4e3ffd9 45%,transparent 90%)}header>div{gap:10px}nav{gap:3px}.detail{flex:.8}}@media(max-width:670px){header>div{height:auto;flex-wrap:wrap;padding-top:12px}nav{order:3;width:100%;height:44px;justify-content:space-around}.hero,.pad{padding:18px}.hero:before{background:#e4e3ff8c}.art{width:100%;opacity:.55}h1{font-size:24px}.row{flex-wrap:wrap;padding:14px;gap:9px}.detail{flex-basis:100%;order:5}.game{min-width:90px}.status{width:auto}.row button{min-width:0;padding:7px}.tile{width:34px;height:34px}.brand{font-size:20px}main{padding-top:16px}.muted,small{font-size:12px}}
+</style>
+<header><div><div class="brand"><span class="logo" id="brand"></span>GameClaw</div><nav id="nav"></nav><div class="end flex"><span class="tag run">交互演示</span><button onclick="location.reload()">重置</button></div></div></header>
+<main><section id="hero" class="hero">
+<svg class="art" viewBox="0 0 900 250" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#979bed"/><stop offset=".65" stop-color="#ffcfcb"/><stop offset="1" stop-color="#fff0c6"/></linearGradient><linearGradient id="sea" x2="0" y2="1"><stop stop-color="#f7c5d5"/><stop offset="1" stop-color="#7973c3"/></linearGradient><pattern id="rails" width="63" height="80" patternUnits="userSpaceOnUse"><path d="M0 0V80M31 0V80M0 33H63M0 38H63" stroke="#393769" stroke-width="2"/></pattern></defs>
+<rect width="900" height="250" fill="url(#sky)"/><circle cx="645" cy="116" r="71" fill="#fff1cf"/><g stroke="#ffefe9" fill="none"><ellipse cx="646" cy="115" rx="140" ry="24" transform="rotate(-22 646 115)"/><path d="M415 44l95 -28M750 42l100 -31M370 35h54m344 52h92"/></g>
+<path fill="#a69cdd" d="M0 115L330 68 452 126 532 91 646 165 753 111 795 123 900 46V220H0"/><path fill="#817bc4" d="M0 100L428 125 484 105 564 154 630 172 749 156 848 97 900 122V205H0"/><path fill="url(#sea)" d="M0 172H900V250H0z"/><path stroke="#ffddcc" stroke-width="3" d="M575 181h144m-100 17h57m-80 17h109m-73 13h22"/>
+<path fill="#524f96" d="M900 111L799 162 750 178 900 188M0 108L442 136 573 189 0 207"/><g fill="#302e5c"><path d="M0 196H900V205H0zM522 203h20v47h-20zm185 0h21v47h-21z"/><path d="M360 178H900V196H360z" fill="url(#rails)"/></g>
+<g transform="translate(450 151)"><path d="M0 0H255Q267 0 288 29Q293 38 277 38H0Z" fill="#fff1da" stroke="#393869" stroke-width="3"/><path d="M0 26H284L289 32H0" fill="#ea735e"/><path d="M256 5h7l17 18h-24Z" fill="#45467b"/><path stroke="#464175" stroke-dasharray="18 6" stroke-width="13" d="M6 14H247"/><path stroke="#493f72" stroke-width="4" d="M68 0v38M166 0v38M0 40H279"/><path stroke="#393362" fill="none" stroke-width="3" d="M95 0l17-12-17-11h30"/></g>
+<path stroke="#393763" fill="none" stroke-width="3" d="M130 58Q465 207 802 65L900 90M801 250V21h6v229M750 63H838L806 90"/><path fill="#29284f" d="M900 149l-62 41-43 24-45 12-49 24h199M0 135l469 74 134 41H0"/><g fill="#fff"><path id="star" d="M422 58l3 9 9 3-9 3-3 9-3-9-9-3 9-3z"/><use href="#star" x="120" y="-31"/><use href="#star" x="315" y="-10"/></g></svg>
+<div class="kicker">DAILY BRIEF　 /　今日概览</div><h1 id="headline"></h1><p id="caption"></p><div class="flex"><button class="primary" id="check" onclick="inspectAll()">检查全部</button><button id="focusAction" onclick="focusGame()">处理异常</button></div></section>
+<div id="view"></div><footer>本地交互原型 · 数据为模拟示例，所有操作仅在本页生效，不会启动游戏或连接外部模型。</footer></main><dialog id="modal"></dialog>
+<script>
+const $=id=>document.getElementById(id), icon=d=>'<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="'+d+'"/></svg>'
+const claw=icon('M5 6l6 5h10l6-5v14l-5 6H10l-5-6zM12 16v3m8-3v3')
+$('brand').innerHTML=claw
+const games=[
+['星穹铁道','三月七小助手','#6b61dd','M16 2l4 10 10 4-10 4-4 10-4-10-10-4 10-4zM5 5l4 4m14 14 4 4','m7a_status',9],
+['原神','BetterGI','#389c9c','M16 3L5 21l11 8 11-8zM5 21l17-6-6 14-6-14 17 6','bgi_status',29],
+['绝区零','OneDragon','#ed8642','M5 7h22L15 20h10l-4 6H4l12-13H5Z','zzz_health',12],
+['鸣潮','OK-WW','#415372','M3 17h4l3-8 5 17 4-21 4 16 3-4h3','list_tasks',10],
+['崩坏3','Maa_bbb','#bf6498','M3 7l13 9L29 7l-4 12-9 8-9-8zM16 16v11M12 6l4 4 4-4','maa_bbb_status',10]]
+let page=0,stage='ready',fixed=false,checked=false,task='routine',timer,active,serial=0
+const historyList=[],chatLog=[['我检查了五个助手。绝区零的 MCP 已连接，但一条龙后端没有响应。\n\n星穹铁道目前空闲，可以先选择一项任务。',false]]
+const now=()=>new Date().toTimeString().slice(0,8),badge=(s,c)=>'<span class="tag '+c+'">'+s+'</span>',btn=(s,f,c='')=>'<button class="'+c+'" onclick="'+f+'">'+s+'</button>'
+function state(i){return [[{ready:'空闲',running:'执行中',stopping:'停止中',done:'已结束',stopped:'已停止',lost:'待核实'}[stage],stage==='lost'?'warn':busy()?'run':'ok',{ready:'可选择已有任务',running:taskName()+' · 跟踪中',stopping:'等待助手确认',done:'助手报告成功',stopped:'已收到停止回执',lost:'连接中断，结果未知'}[stage]],['空闲','ok','暂无今日记录'],fixed?['空闲','ok','后端恢复响应']:['需处理','warn','后端无响应'],['已连接','run','游戏状态未知'],['空闲','ok','检测到 2 项配置']][i]}
+function busy(){return ['running','stopping'].includes(stage)}
+function taskName(){return task==='daily'?'每日实训':'日常'}
+function go(i){page=i;render()}
+function focusGame(){if(stage==='lost'||busy()||fixed)detail(0);else detail(2)}
+
+function render(){
+$('nav').innerHTML=['工作台','任务记录','服务管理','功能导览'].map((s,i)=>btn(s,'go('+i+')',page===i?'on':'')).join('')
+$('hero').hidden=page!==0
+$('headline').textContent=stage==='lost'?'崩铁任务结果待核实':busy()?'星穹铁道 · '+state(0)[0]:fixed?'五个助手均已响应':'有 1 个助手需要处理'
+$('caption').textContent=stage==='lost'?'没有收到本次运行的最终回执，已阻止重复执行。':busy()?'运行 '+active.id+'　/　'+taskName()+'　/　'+active.start+' 开始':fixed?'鸣潮框架已响应，游戏状态仍需在游戏内确认。':'绝区零后端无响应，其他 4 个助手仍可查询。'
+$('focusAction').textContent=busy()?'查看进度':stage==='lost'?'核实结果':fixed?'查看崩铁':'处理异常 →'
+let html='<div class="panel"><div class="pad flex"><h2>'+(page===2?'独立 MCP 服务':'我的游戏')+'</h2><span class="muted end">'+(checked?'上次检查 '+checked:'5 个服务 · 模拟数据')+'</span></div>'
+games.forEach(([g,n,color,path,tool,count],i)=>{
+let [s,c,d]=state(i)
+if(page===2){s=i===0&&stage==='lost'?'断线':'已连接';c=s==='断线'?'warn':'ok';d=(i===3?'HTTP':'stdio')+' · '+count+' 个工具'}
+html+='<div class="row"><div class="tile" style="background:'+color+'">'+icon(path)+'</div><div class="game"><strong>'+g+'</strong><small>'+n+'</small></div><div class="status">'+badge(s,c)+'</div><div class="detail">'+d+'</div>'+btn(page===2?'连接详情':i===0&&!busy()&&stage!=='lost'?'选任务':i===2&&!fixed?'排查 →':'查看 →',i===0&&!busy()&&stage!=='lost'&&!page?'choose()':'detail('+i+')',i===0&&!page?'primary':'')+'</div>'})
+html+='</div>'
+if(page===0)html='<div class="grid">'+html+'<aside class="panel pad assistant"><div class="flex"><span class="logo">'+claw+'</span><h2>Claw 助手</h2><small class="end">模拟对话</small></div><br><div id="chat" class="chat"></div><div class="suggest">'+['检查全部','运行崩铁日常','查看异常','停止任务'].map((t,i)=>btn(t,'ask('+i+')')).join('')+'</div><form class="ask" onsubmit="event.preventDefault();ask(-1)"><input id="input" aria-label="输入指令" placeholder="问问今天的游戏状态…"><button class="primary" aria-label="发送">↑</button></form></aside></div>'
+if(page===1)html='<div class="panel"><div class="pad flex"><h2>任务记录</h2>'+btn('返回工作台','go(0)','link end')+'</div>'+(historyList.length?historyList.map((r,i)=>'<div class="row"><div class="game"><strong>星穹铁道 · '+r.name+'</strong><small>'+r.id+' · '+r.start+'</small></div>'+badge(r.status,r.status==='待核实'?'warn':'run')+btn('运行依据','record('+i+')')+'</div>').join(''):'<div class="pad">还没有运行记录。选择崩铁任务并确认后，这里会保留本次演示的运行依据。</div>')+'</div>'
+if(page===3)html='<div class="panel pad"><h2>5 分钟体验 GameClaw</h2>'+['检查全部｜并行查询五款游戏，区分服务连通、助手响应与游戏状态。','处理异常｜打开绝区零排查页，先重查，再模拟后端恢复。','确认执行｜为崩铁选择日常或每日实训，核对任务标识与授权范围。','中断处置｜运行中查看进度，模拟断线后尝试再次执行，再按编号核实结果。','查验记录｜查看本次运行的时间线，区分助手报告和游戏内奖励。'].map((t,i)=>'<div class="row"><div class="game"><strong>0'+(i+1)+'　'+t.split('｜')[0]+'</strong>'+t.split('｜')[1]+'</div>'+btn('去体验','tour('+i+')')+'</div>').join('')+'</div>'
+$('view').innerHTML=html;paintChat()}
+function paintChat(){let box=$('chat');if(!box)return;box.replaceChildren();for(let [t,u] of chatLog){let b=document.createElement('div');b.className='bubble'+(u?' me':'');b.textContent=t;box.append(b)}box.scrollTop=box.scrollHeight}
+function say(t,u=false){chatLog.push([t,u]);paintChat()}
+function inspectAll(){$('check').disabled=true;$('check').textContent='检查中…';setTimeout(()=>{checked=now();$('check').disabled=false;$('check').textContent='重新检查';render();say(games.map((g,i)=>g[0]+' · '+state(i)[2]).join('\n'))},600)}
+function ask(i){let q=i<0?$('input').value.trim():['检查全部','运行崩铁日常','查看异常','停止任务'][i];if(!q)return;$('input').value='';say(q,true)
+if(/停止|取消/.test(q))return stage==='running'?stopRun():say('当前没有可以确认归属并停止的任务。')
+if(/异常|排查/.test(q))return !fixed||stage==='lost'?detail(stage==='lost'?0:2):say('当前未检测到连接异常。')
+if(/启动|执行|运行|帮我跑|清日常/.test(q)){if(!/崩铁|星穹/.test(q)||/原神|鸣潮|绝区零|崩坏3|不要|别|不消耗|禁止/.test(q))return say('演示仅支持单独选择崩铁任务。复杂限制无法核实，未执行。');return choose()}
+if(/状态|检查|能用|助手/.test(q))return inspectAll()
+say('可以试试“检查全部”“查看异常”或“运行崩铁日常”。其他请求未执行。')}
+function pop(title,content,actions=''){$('modal').dataset.live=title.startsWith('星穹铁道 ·')?'yes':'no';$('modal').innerHTML='<div class="flex"><h2>'+title+'</h2>'+btn('关闭','closePop()','link end')+'</div>'+content+'<div class="flex wrap">'+actions+'</div>';if(!$('modal').open)$('modal').showModal()}
+function closePop(){$('modal').close()}
+function detail(i){let g=games[i],s=state(i)
+let desc=['预设动作需要逐次授权。','配置组战果不能证明一条龙是否完成。','本地 23001 端口未响应。请先在一条龙中检查后端，再重新检测。','框架返回了任务列表，尚不能确认是否进入游戏。','当前只读取配置摘要，未启动模拟器。'][i]
+if(i===2&&fixed)desc='最近一次健康检查成功，尚未执行游戏任务。'
+if(i===0&&active)desc=active.id+' · '+active.events.join('\n')
+let actions=i===0?stage==='running'?btn('请求停止','stopRun()','alert')+btn('模拟断线','lost()'):stage==='lost'?btn('按编号重新核实','verify()','primary'):busy()?'':btn('选择任务','choose()','primary'):i===2&&!fixed?btn('重新检测','retry()')+btn('模拟后端恢复','recover()','primary'):''
+pop(g[0]+' · '+s[0],'<div class="note">'+g[1]+' · '+(i===3?'Streamable HTTP':'stdio')+'<br>检查工具　'+g[4]+'<br>当前反馈　'+s[2]+'</div><p>'+desc+'</p>',actions)}
+function retry(){checked=now();render();detail(2);$('modal').querySelector('p').textContent=checked+' 重查仍超时，未自动重启后端。'}
+function recover(){fixed=true;checked=now();closePop();render();say('一条龙后端已恢复响应。没有启动游戏。')}
+function choose(){if(stage!=='ready')return busy()||stage==='lost'?detail(0):pop('已有本次记录','<p>请先核对上次结果。再次执行可能重复消耗资源。</p>',btn('查看记录','closePop();go(1)')+btn('已核实，另开一次','repeatRun()'))
+pop('选择星穹铁道任务','<p>来自三月七小助手的任务列表</p><select aria-label="任务" id="task"><option value="routine">日常 · routine</option><option value="daily">每日实训 · daily</option></select>',btn('下一步','confirmTask()','primary'))}
+function repeatRun(){stage='ready';active=null;render();choose()}function confirmTask(){task=$('task').value;pop('确认本次模拟执行','<div class="note">崩铁 · '+taskName()+'　/　'+task+'<br>三月七小助手 · 当前空闲</div><p>仅演示一次任务。真实运行可能占用前台，消耗取决于助手配置。本演示不连接游戏，不消耗资源。</p>',btn('取消','closePop()')+btn('确认模拟运行','startRun()','primary'))}
+function change(status,msg){active.status=status;active.events.push(now()+'　'+msg);render();say(msg)}
+function startRun(){if(stage!=='ready')return;closePop();stage='running';active={id:'HSR-'+(++serial+100),name:taskName(),start:now(),events:[]};historyList.unshift(active);change('运行中','已确认 '+task+'，收到运行编号 '+active.id+'。');detail(0);timer=setTimeout(()=>{if(stage==='running'){stage='done';change('助手报告成功','本次助手报告成功。游戏内奖励尚未核实。');refreshDialog()}},18000)}
+function refreshDialog(){if($('modal').open&&$('modal').dataset.live==='yes')detail(0)}
+function stopRun(){if(stage!=='running')return;clearTimeout(timer);stage='stopping';change('停止中','已请求停止，正在等待助手回执。');detail(0);timer=setTimeout(()=>{stage='stopped';change('已停止','已收到本次运行的停止回执。');refreshDialog()},1300)}
+function lost(){clearTimeout(timer);stage='lost';change('待核实','连接已中断。没有重新下发任务。');detail(0)}
+function verify(){stage='done';change('助手报告成功','重连后匹配到 '+active.id+' 的成功记录。游戏奖励未核实。');detail(0)}
+function record(i){let r=historyList[i];pop(r.id+' · '+r.name,'<p>'+r.events.join('\n')+'</p><small>模拟来源　m7a_run / m7a_follow / m7a_run_record</small>',i===0&&(busy()||stage==='lost')?btn('查看实时状态','detail(0)'):'')}
+function tour(i){go(i===4?1:0);if(i===0)inspectAll();if(i===1)detail(2);if(i===2||i===3)choose()}
+render()
+</script></html>
+

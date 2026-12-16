@@ -1,6 +1,6 @@
 ﻿# GameClaw
 
-GameClaw 是面向 Windows 玩家的本地 AI 游戏管家项目。当前提供五个独立的 MCP 入口，Agent 和 Web 控制台仍在规划中。参见 [产品需求文档（v0.1）](docs/PRD.md)。
+GameClaw 是面向 Windows 玩家的本地 AI 游戏管家项目。当前提供五个独立的 MCP 入口，Agent 和 Web 控制台仍在规划中。可查看 [市场调研与交互原型](docs/prototype/README.md)，下载后双击 docs/prototype/index.html 离线体验。参见 [产品需求文档（v0.1）](docs/PRD.md)。
 
 各服务按需启动，互不转发请求。以下命令从本目录执行。
 

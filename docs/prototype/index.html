@@ -1,0 +1,25 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameClaw · 我的游戏管家</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<aside>
+<div class="brand"><svg viewBox="0 0 40 40" width="38" fill="#ff7658"><path d="M2 9l13-6-4 9 7 6-4 7-9-6zM38 9L25 3l4 9-7 6 4 7 9-6zM13 28l7-9 7 9-7 10z"/></svg>GameClaw</div>
+<nav id="nav"></nav>
+<div class="smallcap">我的游戏</div>
+<div id="games"></div>
+<div class="bottom">
+<a href="diagnostics/index.html" id="doctor">服务诊断 ↗</a>
+<button onclick="resetAll()">重置演示</button>
+<div class="profile"><span>H</span><div>However<small>本地演示空间</small></div></div>
+</div>
+</aside>
+<main>
+<header><h2 id="title"></h2><div class="flex"><span class="muted" id="date"></span><span class="demo">交互原型</span></div></header>
+<section id="hero"><canvas id="art"></canvas><div class="shade"></div><div id="brief"></div></section>
+<div id="workspace"></div>
+<footer>模拟数据 · 计划保存在此浏览器 · 不连接游戏或外部模型</footer>
+</main>
+<dialog id="modal"></dialog>
+<script src="landscape.js"></script><script src="app.js"></script>
+</body></html>
