@@ -1,0 +1,775 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+
+import { FilePreviewAvailabilityProvider } from "@/components/FilePreviewAvailabilityContext";
+import { LinkPreviewProvider } from "@/components/LinkPreview";
+import { FileActionsProvider } from "@/components/FileActions";
+import { SessionHandleLabel } from "@/components/SessionHandleLabel";
+import { PromptNavigator } from "@/components/thread/PromptNavigator";
+import { SandboxNotice } from "@/components/thread/SandboxNotice";
+import { useSandboxNotice } from "@/components/thread/useSandboxNotice";
+import { RecoveryNotice } from "@/components/thread/RecoveryNotice";
+import {
+  SubagentTasksProvider,
+  type SubagentComposerSlotProps,
+  type SubagentHandoffMessage,
+} from "@/components/thread/SubagentTasks";
+import { SubagentTaskDock } from "@/components/thread/SubagentTaskDock";
+import { latestSubagentInputKey, resolveParentSession } from "@/lib/subagent-tasks";
+import { SessionInfoPopover } from "@/components/thread/SessionInfoPopover";
+import type { ComposerDraftStore, DraftQuote } from "@/lib/composer-draft";
+import { SelectionToolbarContext } from "./AssistantSelectionAction";
+import { QuoteHighlights, revealQuote } from "./quote-ranges";
+import { ThreadComposer } from "@/components/thread/ThreadComposer";
+import { ShakeBox } from "@/components/ui/motion-primitives";
+import { useGatewayOfflineState } from "@/hooks/useGatewayOfflineState";
+import { ComposerUsagePopover, type ComposerUsageControl } from "@/components/thread/ComposerUsagePopover";
+import { toModelBadgeInfo } from "@/components/thread/model-preset";
+import { ThreadHeader, ThreadHeaderActions } from "@/components/thread/ThreadHeader";
+import { ThreadLoadingSkeleton } from "@/components/thread/ThreadLoadingSkeleton";
+import { StreamErrorNotice } from "@/components/thread/StreamErrorNotice";
+import { PersistentToast, ThreadToastViewport, ToastProvider, useToast } from "@/components/ui/toast";
+import { modelFailureLine } from "@/lib/model-request-failure";
+import { ThreadViewport, type ThreadViewportHandle } from "@/components/thread/ThreadViewport";
+import { ExecSessionCommandsContext } from "@/components/thread/activity/exec-session-context";
+import type { FilePreviewStore } from "@/hooks/useFilePreviewState";
+import type { SearchMessageTarget } from "@/lib/api";
+import { McpCatalogContext } from "@/hooks/useMcpPresetCatalog";
+import type { StreamError } from "@/lib/nanobot-client";
+import type {
+  ChatSummary,
+  SettingsPayload,
+  SkillSummary,
+  UIMessage,
+  WorkspaceScopePayload,
+  WorkspacesPayload,
+} from "@/lib/types";
+import type { ThreadMessageCache } from "@/lib/thread-message-cache";
+import { MessageEditingProvider } from "@/components/thread/MessageEditing";
+import { providerDisplayLabel } from "@/lib/provider-brand";
+import { cn } from "@/lib/utils";
+import { useClient } from "@/providers/ClientProvider";
+import { useThreadUsage } from "./useThreadUsage";
+import { useThreadMentionCatalogs, useThreadSlashCommands } from "./useThreadCatalogs";
+import { useThreadFileAvailability } from "./useThreadFiles";
+import { useThreadPane } from "./useThreadPane";
+import { useThreadPaneLayout, usePromptNavigatorTrigger } from "./useThreadPaneLayout";
+import { useThreadModel } from "./useThreadModel";
+import { useThreadHistoryRefresh } from "./useThreadHistory";
+import { useThreadDelivery, type FirstMessageOptions } from "./useThreadDelivery";
+import { useThreadDraft } from "./useThreadDraft";
+import { useThreadSession, useThreadQueueCompletions } from "./useThreadSession";
+import { useThreadWorkspace } from "./useThreadWorkspace";
+import { useThreadGoal } from "./useThreadGoal";
+
+function hasInlineDeliveryError(
+  messages: UIMessage[],
+  error: StreamError | null,
+): boolean {
+  if (!error?.turnId) return false;
+  return messages.some((message) => (
+    message.role === "user"
+    && message.turnId === error.turnId
+    && message.deliveryStatus === "failed"
+    && message.deliveryErrorKind === error.kind
+  ));
+}
+
+const EMPTY_SESSIONS: ChatSummary[] = [];
+const EMPTY_TEMPORARY_CHAT_IDS: readonly string[] = [];
+const EMPTY_TITLE_OVERRIDES: Record<string, string> = {};
+const EMPTY_SKILLS: SkillSummary[] = [];
+const NOOP = () => {};
+
+interface ThreadShellProps extends FirstMessageOptions {
+  session: ChatSummary | null;
+  openingHistoryKey?: string | null;
+  searchTarget?: SearchMessageTarget;
+  sessions?: readonly ChatSummary[];
+  titleOverrides?: Record<string, string>;
+  title: string;
+  temporary?: boolean;
+  temporaryReadOnly?: boolean;
+  temporaryChatIds?: readonly string[];
+  messageCache?: ThreadMessageCache;
+  filePreviewStore?: FilePreviewStore;
+  draftStore?: ComposerDraftStore;
+  temporaryChatEnabled?: boolean;
+  onTemporaryChatEnabledChange?: (enabled: boolean) => void;
+  onToggleSidebar: () => void;
+  onForkChat?: (sourceChatId: string, beforeUserIndex: number) => Promise<string | null>;
+  onTurnEnd?: () => void;
+  theme?: "light" | "dark";
+  onToggleTheme?: () => void;
+  hideSidebarToggleForHostChrome?: boolean;
+  hideSidebarToggle?: boolean;
+  hideThemeButton?: boolean;
+  hideHeaderTitle?: boolean;
+  hideHeader?: boolean;
+  headerActions?: ReactNode;
+  headerPortalTarget?: HTMLElement | null;
+  actionsPortalTarget?: HTMLElement | null;
+  goalPortalTarget?: HTMLElement | null;
+  headerActive?: boolean;
+  composerPortalTarget?: HTMLElement | null;
+  composerTargetControl?: ReactNode;
+  navigationFrame?: HTMLElement | null;
+  composerActive?: boolean;
+  onNavigationFocus?: () => void;
+  multiplePanes?: boolean;
+  composerInputAriaLabel?: string;
+  emptyComposerVariant?: "hero" | "thread";
+  workspaceScope?: WorkspaceScopePayload | null;
+  workspaceDefaultScope?: WorkspaceScopePayload | null;
+  workspaceControls?: WorkspacesPayload["controls"] | null;
+  workspaceScopeDisabled?: boolean;
+  pendingWorkspaceScope?: WorkspaceScopePayload;
+  workspaceError?: string | null;
+  onWorkspaceScopeChange?: (scope: WorkspaceScopePayload) => void;
+  settingsSnapshot?: SettingsPayload | null;
+  settingsLoading?: boolean;
+  onOpenModelSettings?: () => void;
+  onInspectImagePreset?: (name: string) => void;
+  onOpenSandboxSettings?: (target: "sandbox" | "sandbox-launcher") => void;
+  onOpenSubagentChat?: (
+    sessionKey: string,
+    initialMessage?: SubagentHandoffMessage,
+    beforeNavigate?: () => void,
+  ) => Promise<void> | void;
+  onSelectSession?: (sessionKey: string) => void;
+  skills?: SkillSummary[];
+}
+
+export function ThreadShell(props: ThreadShellProps) {
+  const notify = useToast();
+  return <ToastProvider scopeKey={props.session?.key ?? props.openingHistoryKey ?? null}><ThreadShellContent {...props} notify={notify} /></ToastProvider>;
+}
+
+function ThreadShellContent({
+  session,
+  openingHistoryKey = null,
+  searchTarget,
+  sessions = EMPTY_SESSIONS,
+  titleOverrides = EMPTY_TITLE_OVERRIDES,
+  title,
+  temporary = false,
+  temporaryReadOnly = false,
+  temporaryChatIds = EMPTY_TEMPORARY_CHAT_IDS,
+  messageCache,
+  filePreviewStore,
+  draftStore,
+  temporaryChatEnabled = false,
+  onTemporaryChatEnabledChange,
+  onToggleSidebar,
+  onCreateChat,
+  pendingFirstMessage = null,
+  onPendingFirstMessageConsumed,
+  onForkChat,
+  onTurnEnd,
+  theme = "light",
+  onToggleTheme = NOOP,
+  hideSidebarToggleForHostChrome = false,
+  hideSidebarToggle = false,
+  hideThemeButton = false,
+  hideHeaderTitle = false,
+  hideHeader = false,
+  headerActions,
+  headerPortalTarget,
+  actionsPortalTarget,
+  goalPortalTarget,
+  headerActive = true,
+  composerPortalTarget,
+  composerTargetControl,
+  navigationFrame,
+  composerActive = true,
+  onNavigationFocus,
+  multiplePanes = false,
+  composerInputAriaLabel,
+  emptyComposerVariant = "hero",
+  workspaceScope = null,
+  workspaceDefaultScope = null,
+  workspaceControls = null,
+  workspaceScopeDisabled = false,
+  pendingWorkspaceScope,
+  workspaceError = null,
+  onWorkspaceScopeChange,
+  settingsSnapshot = null,
+  settingsLoading = false,
+  onOpenModelSettings,
+  onInspectImagePreset,
+  onOpenSandboxSettings,
+  onOpenSubagentChat,
+  onSelectSession,
+  skills = EMPTY_SKILLS,
+  notify,
+}: ThreadShellProps & { notify: ReturnType<typeof useToast> }) {
+  const { t, i18n } = useTranslation();
+  const chatId = session?.chatId ?? null;
+  const historyKey = temporary ? null : session?.key ?? openingHistoryKey;
+  const channelSession = session?.kind === "channel";
+  const previewSessionKey = channelSession ? null : session?.key ?? null;
+  const mentionSessions = useMemo(
+    () => sessions.filter((candidate) => candidate.key !== historyKey).map((candidate) => {
+      const renamedTitle = titleOverrides[candidate.key]?.trim();
+      return renamedTitle ? { ...candidate, title: renamedTitle } : candidate;
+    }),
+    [historyKey, sessions, titleOverrides],
+  );
+  const { client, ingressLimits, modelName, token, webuiCapabilities } = useClient();
+  const { status: connectionStatus, disconnected: connectionOffline } = useGatewayOfflineState(client);
+  const online = connectionStatus === "open";
+  const {
+    favoriteWorkspaceProject, resolveWorkspaceProject, loadWorkspaceProjects,
+    browseWorkspaceDirectories, inspectAttachment,
+  } = useThreadWorkspace(chatId, channelSession, workspaceScope);
+  const { requestMentionCatalogs, cliApps, toolsCatalog, mcpPresets } = useThreadMentionCatalogs();
+  const sandboxNotice = useSandboxNotice(client, chatId, webuiCapabilities.includes("webui.sandbox-settings.v1"));
+  const pane = useThreadPane({ previewSessionKey, chatId, temporary, filePreviewStore, multiplePanes, headerActive });
+  const {
+    shellRef, setSidebarHost, contextSidebarHost, sidebarOpen,
+    contextSidebarOpen, handleContextSidebarOpenChange, subagentDismissToken, handleSubagentSidebarOpenChange,
+    previewOpen, fileActions, openFilePreview, handleOpenFilePreview, submittedViewportTurn, setSubmittedViewportTurn,
+  } = pane;
+  const { composerMount, inlineComposerHost, setComposerSurface, alignSidebar } = useThreadPaneLayout({
+    composerPortalTarget, composerActive, multiplePanes, sidebarOpen, contextSidebarHost,
+  });
+  const [selectionToolbar, setSelectionToolbar] = useState<HTMLDivElement | null>(null);
+  const [conversationElement, setConversationElement] = useState<HTMLDivElement | null>(null);
+  const viewportRef = useRef<ThreadViewportHandle | null>(null);
+  const anchorMessageEdit = useCallback((messageId: string) => {
+    viewportRef.current?.cancelAutoScroll();
+    viewportRef.current?.jumpToUserPrompt(messageId);
+  }, []);
+
+  const waitingForSession = !!openingHistoryKey && !session;
+  const thread = useThreadSession({
+    chatId, historyKey, openingHistoryKey, waitingForSession, temporary, temporaryChatIds,
+    messageCache, searchTarget, onTurnEnd, onForkChat, setSubmittedViewportTurn,
+  });
+  const { stream, turnActive, currentRunStartedAt, viewportTurnId, handleForkFromMessage } = thread;
+  const { displayMessages, initialHistoryLoading, promptNavigation, sessionCommands, loadTraceDetails } = thread.history;
+  const {
+    messages,
+    messagesKey,
+    messagesReady,
+    stopPending,
+    retryStatus,
+    goalState,
+    recoveryState,
+    continueRecovery,
+    dismissRecovery,
+    transcribeAudio,
+    stop,
+    history: {
+      loading,
+      error: historyError,
+      loadingOlder,
+      olderError,
+      hasMoreBefore,
+      userMessageOffset,
+      activeTurnId: historyActiveTurnId,
+      version: historyVersion,
+      forkBoundaryMessageCount,
+    },
+    refreshHistory,
+    loadOlder,
+    streamError,
+    dismissStreamError,
+  } = stream;
+  const showTemporaryChatControl =
+    !hideHeader && !session && !loading && !!onTemporaryChatEnabledChange;
+  const hasAppMentions = displayMessages.some((message) => message.cliApps?.length || message.mcpPresets?.length);
+  useEffect(() => {
+    if (hasAppMentions) requestMentionCatalogs();
+  }, [hasAppMentions, requestMentionCatalogs]);
+  const { composerContextUsage, composerRoundUsage, contextGraphSnapshots, hasHistory } = useThreadUsage(stream);
+  const currentGoalState = session && messagesReady ? goalState : undefined;
+  // Recovery decisions gate queued input, not the ledger-owned run state.
+  const recoveryNeedsDecision = !channelSession && (recoveryState?.status === "awaiting_user"
+    || recoveryState?.status === "failed");
+  const submittedViewportTurnId = submittedViewportTurn?.chatId === chatId
+    ? submittedViewportTurn.turnId : null;
+  const resolveFilePreviewAvailability = useThreadFileAvailability({ previewSessionKey, chatId, temporary }, displayMessages.length);
+
+  const draft = useThreadDraft({ session, temporaryChatEnabled, draftStore }, thread.delivery, t);
+  const {
+    activeDraftStore, draftKey, persistDraft, quotedContext, setQuotedContext, quotedUnits,
+    handleQuoteSelection, composerFocusSignal, showThreadToastRef, restoreRevision,
+  } = draft;
+  const model = useThreadModel({
+    session, temporary, settingsSnapshot, settingsLoading, onInspectImagePreset, onOpenModelSettings,
+  }, stream, t);
+  const {
+    settings, configuredPresetNames, fallbackNotice, imageRequestError, imageInputBlocked, inspectImagePreset, modelControls,
+  } = model;
+  const failureLine = streamError?.kind === "model_request_failed" && modelFailureLine(streamError.errorKind, i18n);
+  const queueCompletedTurnIds = useThreadQueueCompletions(chatId, stream.history);
+  useThreadHistoryRefresh(chatId, historyKey, turnActive, stream);
+
+  const {
+    booting, openingMessage, landingChatId, pendingFirstTargetChatId,
+    handleWelcomeSend, cancelOpeningMessage, handleThreadSend,
+  } = useThreadDelivery({
+    channelSession, workspaceScope, notify, t,
+    onCreateChat, pendingFirstMessage, onPendingFirstMessageConsumed,
+  }, thread.delivery, draft.delivery, model.delivery);
+  const availableSlashCommands = useThreadSlashCommands(temporary, channelSession);
+
+  // Keep the preview out of history and the run ledger until the gateway assigns its chat.
+  const opening = !session && !openingHistoryKey && openingMessage?.draftKey === draftKey;
+  const landingChat = !!chatId && chatId === landingChatId;
+  const firstPrompt = opening || landingChat ? openingMessage?.prompt : undefined;
+  const viewportMessages = useMemo(() => firstPrompt ? [firstPrompt] : displayMessages, [firstPrompt, displayMessages]);
+  const initialHistoryFailed = Boolean((session || openingHistoryKey) && historyError && viewportMessages.length === 0 && !initialHistoryLoading);
+  const showHeroComposer = viewportMessages.length === 0 && !initialHistoryLoading && !initialHistoryFailed;
+  const composerVariant = showHeroComposer ? emptyComposerVariant : "thread";
+  // Hide the picker through the first-send handoff, before the saved session row arrives.
+  const projectLocked = !session ? booting : session.projectLocked !== false
+    || pendingFirstTargetChatId === chatId || pendingFirstMessage?.chatId === chatId
+    || (messagesReady && messages.some(row => row.role === "user" && row.deliveryStatus !== "failed"));
+
+  const subagentInputKey = useMemo(
+    () => latestSubagentInputKey(displayMessages),
+    [displayMessages],
+  );
+  const handleRevealQuote = useCallback((item: DraftQuote) => {
+    viewportRef.current?.cancelAutoScroll();
+    if (!shellRef.current || !revealQuote(shellRef.current, item)) {
+      showThreadToastRef.current?.({ tone: "info", message: t("message.quoteUnavailable") });
+    }
+  }, [t]);
+  const { goalElement, footerGoalElement } = useThreadGoal(chatId, historyKey, currentGoalState, online, t);
+
+  const renderSubagentComposer = useCallback(({ task, onSend, disabled }: SubagentComposerSlotProps) => {
+    const rawSubagentPreset = task.model_preset?.trim() || null;
+    const subagentModelPreset = (
+      (rawSubagentPreset && (!settings || configuredPresetNames.has(rawSubagentPreset))
+        ? rawSubagentPreset
+        : null)
+      || settings?.agent.model_preset
+      || "default"
+    );
+    const subagentBadge = toModelBadgeInfo(modelName, settings, subagentModelPreset);
+    const subagentBadgeLabel = subagentBadge.needsSetup
+      ? t("thread.composer.configureModel")
+      : subagentBadge.label;
+    const subagentImageBlocked = settings?.image_fallback_configured === false
+      && settings.model_presets.find((preset) => preset.name === subagentModelPreset)?.supports_images === false;
+    const inspectSubagentImagePreset = onInspectImagePreset
+      ? () => onInspectImagePreset(subagentModelPreset)
+      : onOpenModelSettings;
+    return (
+      <ThreadComposer
+        key={task.session_key}
+        draftKey={`subagent:${task.session_key}`}
+        draftStore={activeDraftStore}
+        onSend={onSend}
+        autoFocus={false}
+        imageInputBlocked={subagentImageBlocked}
+        onInspectImagePreset={inspectSubagentImagePreset}
+        disabled={disabled}
+        isStreaming={false}
+        modelLabel={subagentBadgeLabel}
+        modelDetail={subagentBadge.model}
+        modelPreset={subagentModelPreset}
+        modelProvider={subagentBadge.provider}
+        modelProviderLabel={subagentBadge.providerLabel}
+        modelNeedsSetup={subagentBadge.needsSetup}
+        onModelBadgeClick={subagentBadge.needsSetup ? onOpenModelSettings : undefined}
+        variant="thread"
+        narrow
+        slashCommands={availableSlashCommands}
+        onMentionSearch={requestMentionCatalogs}
+        cliApps={cliApps}
+        mcpPresets={mcpPresets}
+        sessions={mentionSessions}
+        skills={skills}
+        userShellEnabled={!channelSession}
+        onInspectAttachment={inspectAttachment}
+        onTranscribeAudio={transcribeAudio}
+        hostOnline={online}
+        connectionOffline={connectionOffline}
+        workspaceScope={session ? pendingWorkspaceScope ?? workspaceScope : workspaceScope}
+        workspaceControlsHidden={temporary}
+        workspaceDefaultScope={workspaceDefaultScope}
+        workspaceControls={workspaceControls}
+        workspaceScopeDisabled
+        workspaceProjectLocked
+        transcriptionProvider={settingsSnapshot?.transcription?.provider}
+        ingressLimits={ingressLimits}
+      />
+    );
+  }, [
+    activeDraftStore,
+    availableSlashCommands,
+    channelSession,
+    cliApps,
+    configuredPresetNames,
+    connectionOffline,
+    ingressLimits,
+    inspectAttachment,
+    mcpPresets,
+    mentionSessions,
+    modelName,
+    onInspectImagePreset,
+    onOpenModelSettings,
+    online,
+    pendingWorkspaceScope,
+    requestMentionCatalogs,
+    session,
+    settings,
+    settingsSnapshot?.transcription?.provider,
+    skills,
+    t,
+    temporary,
+    transcribeAudio,
+    workspaceControls,
+    workspaceDefaultScope,
+    workspaceScope,
+  ]);
+
+  const composer = (renderContextUsage: ComposerUsageControl | undefined) => (
+    <ShakeBox
+      trigger={restoreRevision}
+      className={composerVariant === "hero" ? "thread-composer-stack is-hero" : "thread-composer-stack"}
+    >
+      <SubagentTaskDock inputKey={subagentInputKey} />
+      <ThreadComposer
+        key={session ? `${draftKey}:${restoreRevision}` : draftKey}
+        draftKey={draftKey}
+        draftStore={activeDraftStore}
+        persistDraft={persistDraft}
+        onSend={session ? handleThreadSend : handleWelcomeSend}
+        autoFocus={!searchTarget && (!session || (composerActive && !openingHistoryKey))}
+        onNavigationFocus={onNavigationFocus}
+        imageInputBlocked={imageInputBlocked}
+        onInspectImagePreset={inspectImagePreset}
+        disabled={session ? !chatId || !!pendingWorkspaceScope || temporaryReadOnly : booting}
+        onCancelSend={opening ? cancelOpeningMessage : undefined}
+        placeholder={temporaryReadOnly ? t("temporaryChat.disconnectedPlaceholder") : undefined}
+        inputAriaLabel={composerInputAriaLabel}
+        targetPaneControl={composerTargetControl}
+        isStreaming={turnActive}
+        {...modelControls}
+        renderContextUsage={renderContextUsage}
+        variant={session || openingHistoryKey || firstPrompt ? composerVariant : "hero"}
+        surfaceRef={setComposerSurface}
+        slashCommands={availableSlashCommands}
+        onMentionSearch={requestMentionCatalogs}
+        cliApps={cliApps}
+        mcpPresets={mcpPresets}
+        sessions={mentionSessions}
+        skills={skills}
+        userShellEnabled={!channelSession}
+        onInspectAttachment={inspectAttachment}
+        onTranscribeAudio={transcribeAudio}
+        goalState={currentGoalState}
+        footerGoal={footerGoalElement}
+        selectionToolbarRef={setSelectionToolbar}
+        onFavoriteWorkspaceProject={favoriteWorkspaceProject}
+        onResolveWorkspaceProject={resolveWorkspaceProject}
+        onLoadWorkspaceProjects={loadWorkspaceProjects}
+        workspacePickerLayoutAnchor={conversationElement}
+        hostOnline={online}
+        connectionOffline={connectionOffline}
+        blockSendWhileOffline={!session}
+        onBrowseWorkspaceDirectories={browseWorkspaceDirectories}
+        workspaceScope={session ? pendingWorkspaceScope ?? workspaceScope : workspaceScope}
+        workspaceControlsHidden={temporary}
+        workspaceDefaultScope={workspaceDefaultScope}
+        workspaceControls={workspaceControls}
+        workspaceScopeDisabled={workspaceScopeDisabled || channelSession}
+        workspaceProjectLocked={multiplePanes || projectLocked}
+        workspaceError={workspaceError}
+        onWorkspaceScopeChange={channelSession ? undefined : onWorkspaceScopeChange}
+        transcriptionProvider={settingsSnapshot?.transcription?.provider}
+        ingressLimits={ingressLimits}
+        quotedContext={quotedContext}
+        onQuotedContextChange={setQuotedContext}
+        onRevealQuote={handleRevealQuote}
+        {...session && {
+          activeTurnId: turnActive && chatId ? client.getRunTurnId(chatId) ?? historyActiveTurnId : null,
+          completedTurnIds: messagesReady && !recoveryNeedsDecision
+            && chatId && !client.hasUnsettledRun(chatId) ? queueCompletedTurnIds : undefined,
+          onStop: stop,
+          stopPending,
+          stopHint: channelSession ? t("thread.composer.stopSharedTurn") : undefined,
+          pendingQueueKey: temporary ? null : chatId,
+          temporaryQueueChatId: temporary ? chatId ?? undefined : undefined,
+          focusRequest: composerFocusSignal,
+        }}
+      />
+    </ShakeBox>
+  );
+
+  const emptyState = opening && openingMessage.options?.createLocalTrigger ? (
+    <span role="status" className="text-xs text-muted-foreground">{t("thread.composer.placeholderOpening")}</span>
+  ) : initialHistoryLoading ? (
+    <ThreadLoadingSkeleton />
+  ) : initialHistoryFailed ? (
+    <h1 className="sr-only">{title}</h1>
+  ) : (
+    <>
+      <h1 className="sr-only">{session ? title : t(temporary || temporaryChatEnabled ? "temporaryChat.title" : "sidebar.newChat")}</h1>
+      {temporary || temporaryChatEnabled ? (
+        <div className="max-w-md px-5 text-center text-sm text-muted-foreground">
+          <p className="mb-1 font-medium text-foreground">{t("temporaryChat.title")}</p>
+          <p>{t("temporaryChat.retention")} {t("temporaryChat.expiration")}</p>
+          <p>{t("temporaryChat.externalEffects")}</p>
+        </div>
+      ) : null}
+    </>
+  );
+  const sessionInfoAction = session && historyKey && !channelSession ? (
+    <SessionInfoPopover client={client} sessionKey={historyKey} token={token} />
+  ) : undefined;
+  const showPromptNavigatorTrigger = usePromptNavigatorTrigger(conversationElement);
+  const promptNavigatorAction = session && historyKey ? (
+    <PromptNavigator
+      hideTrigger={!showPromptNavigatorTrigger}
+      shortcutEnabled={composerActive}
+      messages={displayMessages}
+      prompts={promptNavigation.prompts}
+      onJumpToPrompt={(promptId) => viewportRef.current?.jumpToUserPrompt(promptId)}
+    />
+  ) : undefined;
+
+  const actionsPortaled = actionsPortalTarget !== undefined;
+  const goalPortaled = goalPortalTarget !== undefined;
+  const threadHeaderActions = (
+    <ThreadHeaderActions
+      sessionInfoAction={sessionInfoAction}
+      promptNavigatorAction={promptNavigatorAction}
+      actions={headerActions}
+      temporaryChatEnabled={temporaryChatEnabled}
+      temporaryChatDisabled={booting || turnActive}
+      onTemporaryChatEnabledChange={
+        showTemporaryChatControl ? onTemporaryChatEnabledChange : undefined
+      }
+    />
+  );
+
+  const threadHeader = !hideHeader && (!actionsPortaled || (Boolean(goalElement) && !goalPortaled)) ? (
+    <ThreadHeader
+      className={previewOpen ? "h-10" : undefined}
+      title={title}
+      goal={goalElement}
+      onToggleSidebar={onToggleSidebar}
+      theme={theme}
+      onToggleTheme={onToggleTheme}
+      hideSidebarToggleForHostChrome={hideSidebarToggleForHostChrome}
+      hideSidebarToggle={hideSidebarToggle}
+      hideThemeButton={hideThemeButton}
+      hideTitle={hideHeaderTitle}
+      actions={actionsPortaled ? undefined : headerActions}
+      minimal={!session && !loading}
+      promptNavigatorAction={actionsPortaled ? undefined : promptNavigatorAction}
+      sessionInfoAction={actionsPortaled ? undefined : sessionInfoAction}
+      temporaryChatEnabled={temporaryChatEnabled}
+      temporaryChatDisabled={booting || turnActive}
+      onTemporaryChatEnabledChange={
+        !actionsPortaled && showTemporaryChatControl ? onTemporaryChatEnabledChange : undefined
+      }
+    />
+  ) : null;
+
+  const paneParentProvenance = useMemo(() => {
+    const resolved = resolveParentSession(
+      session,
+      session?.parentSessionKey ? sessions.find((item) => item.key === session.parentSessionKey) : null,
+    );
+    return resolved ? { ...resolved, navigable: resolved.navigable && Boolean(onSelectSession) } : null;
+  }, [onSelectSession, session, sessions]);
+
+  return (
+    <SubagentTasksProvider
+      client={client}
+      token={token}
+      sessionKey={session?.key ?? null}
+      historyEnabled={webuiCapabilities.includes("webui.subagents.history.v1")}
+      windowReady={messagesReady && (!initialHistoryLoading || displayMessages.length > 0)}
+      active={composerActive}
+      sidebarHost={contextSidebarHost}
+      forceDrawer={multiplePanes}
+      dismissToken={subagentDismissToken}
+      cliApps={cliApps}
+      mcpPresets={mcpPresets}
+      onOpenFilePreview={previewSessionKey ? openFilePreview : undefined}
+      onDetailOpenChange={handleSubagentSidebarOpenChange}
+      onOpenPromotedChat={!temporary ? onOpenSubagentChat : undefined}
+      renderComposer={!temporary ? renderSubagentComposer : undefined}
+      enabled={!temporary && !!session?.key.startsWith("websocket:") && webuiCapabilities.includes("webui.subagents.v1")}
+    >
+    <section ref={setSidebarHost} data-preview-open={sidebarOpen || undefined} data-temporary-readonly={temporaryReadOnly || undefined} className="thread-preview-layout relative flex min-h-0 flex-1 overflow-hidden">
+      <div ref={setConversationElement} data-active-thread={composerActive ? "" : undefined} className={cn(
+        "thread-conversation relative flex min-w-0 flex-1 flex-col overflow-hidden",
+        headerPortalTarget === undefined && !hideHeader && "thread-workspace",
+      )}>
+        {hideHeaderTitle && multiplePanes && !temporary && (session?.handle || paneParentProvenance) ? (
+          <div
+            aria-label={session?.handle ? `Session @${session.handle.name}` : undefined}
+            className="flex shrink-0 items-center justify-end gap-2 px-3 pt-[var(--pane-topbar-inset,0px)] text-[11px]"
+          >
+            {paneParentProvenance ? (
+              <button
+                type="button"
+                disabled={!paneParentProvenance.navigable}
+                onClick={paneParentProvenance.navigable ? () => onSelectSession?.(paneParentProvenance.key) : undefined}
+                className={cn(
+                  "inline-flex h-6 items-center rounded-full border border-border/60 bg-foreground/[0.03] px-2 text-[11px] text-muted-foreground",
+                  paneParentProvenance.navigable ? "transition-colors hover:bg-foreground/[0.07] hover:text-foreground" : "cursor-default",
+                )}
+              >
+                {t("thread.subagents.fromParent", { parent: paneParentProvenance.label })}
+              </button>
+            ) : null}
+            {session?.handle ? (
+              <span className="flex h-8 items-center">
+                <SessionHandleLabel id={session.handle.id}>
+                  @{session.handle.name}
+                </SessionHandleLabel>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+        {headerPortalTarget === undefined ? threadHeader : null}
+        {conversationElement && Array.isArray(quotedContext) && <QuoteHighlights root={conversationElement} quotes={quotedContext} />}
+        <FilePreviewAvailabilityProvider
+          resolve={previewSessionKey ? resolveFilePreviewAvailability : undefined}
+        >
+          <FileActionsProvider value={previewSessionKey ? fileActions : undefined}>
+          <McpCatalogContext.Provider value={toolsCatalog}>
+          <MessageEditingProvider chatId={chatId} busy={turnActive} historyVersion={historyVersion} lastMessage={displayMessages.at(-1)} refreshHistory={refreshHistory}
+            onBegin={anchorMessageEdit}
+            enabled={!!chatId && !temporary && messagesReady && historyKey === `websocket:${chatId}`}>
+          <ExecSessionCommandsContext.Provider value={sessionCommands}>
+          <LinkPreviewProvider token={webuiCapabilities.includes("webui.link-preview.v1") ? token : undefined}>
+          <SelectionToolbarContext.Provider value={selectionToolbar}>
+          <ThreadViewport
+            ref={viewportRef}
+            toastViewport={<ThreadToastViewport>
+              {opening && connectionOffline && (
+                <PersistentToast tone="info" message={t("thread.composer.waitingForConnection")} />
+              )}
+              {initialHistoryFailed && (
+                <PersistentToast
+                  tone="error"
+                  message={t("thread.history.loadFailed")}
+                  detail={historyError ?? undefined}
+                  action={{ label: t("common.retry"), run: refreshHistory }}
+                />
+              )}
+              {promptNavigation.operation === "search" && promptNavigation.error && (
+                <PersistentToast tone="error" message={promptNavigation.error}
+                  action={promptNavigation.searchRetryable ? { label: t("common.retry"), run: promptNavigation.retry } : undefined}
+                  secondaryAction={{ label: t("recovery.dismiss"), run: promptNavigation.cancel }} />
+              )}
+              {session && messagesReady && (recoveryNeedsDecision && recoveryState ? (
+                <RecoveryNotice key={chatId} state={recoveryState} onContinue={continueRecovery} onDismiss={dismissRecovery}
+                  onOpenSettings={onOpenModelSettings} onInspectImagePreset={inspectImagePreset} imageInputBlocked={imageInputBlocked}
+                  providerLabel={recoveryState.failure_provider
+                    ? providerDisplayLabel(settings?.providers ?? [], recoveryState.failure_provider)
+                    : undefined} />
+              ) : failureLine ? (
+                <PersistentToast tone="error" message={failureLine} secondaryAction={{ label: t("recovery.dismiss"), run: dismissStreamError }} />
+              ) : null)}
+              {streamError && !failureLine && !imageRequestError && !hasInlineDeliveryError(messages, streamError) ? (
+                <StreamErrorNotice
+                  error={streamError}
+                  onDismiss={dismissStreamError}
+                  onOpenSettings={onOpenModelSettings}
+                />
+              ) : null}
+              {fallbackNotice}
+              {sandboxNotice.issue && onOpenSandboxSettings && !streamError && !recoveryNeedsDecision ? (
+                <SandboxNotice issue={sandboxNotice.issue} onDismiss={sandboxNotice.dismiss}
+                  backend={settingsSnapshot?.advanced.exec_sandbox_status?.supported_backend}
+                  onOpenSettings={() => onOpenSandboxSettings(
+                    sandboxNotice.issue === "missing" || sandboxNotice.issue === "path" ? "sandbox-launcher" : "sandbox",
+                  )} />
+              ) : null}
+            </ThreadToastViewport>}
+            messages={viewportMessages}
+            messagesKey={messagesKey}
+            fromWelcome={landingChat}
+            navigation={promptNavigation}
+            navigationFrame={navigationFrame}
+            temporary={temporary || (opening && temporaryChatEnabled)}
+            isStreaming={firstPrompt ? !connectionOffline && !openingMessage?.options?.sideChannel : turnActive}
+            runStartedAt={currentRunStartedAt}
+            retryStatus={retryStatus}
+            emptyState={emptyState}
+            initialLoading={initialHistoryLoading}
+            initialError={historyError}
+            onRetryInitial={refreshHistory}
+            composer={inlineComposerHost}
+            onComposerLayoutChange={alignSidebar}
+            activeTurnId={firstPrompt?.turnId ?? viewportTurnId}
+            submittedPromptTurnId={firstPrompt?.turnId ?? submittedViewportTurnId}
+            conversationKey={historyKey}
+            conversationReady={messagesReady}
+            showScrollToBottomButton={!!session}
+            cliApps={cliApps}
+            mcpPresets={mcpPresets}
+            slashCommands={availableSlashCommands}
+            forkBoundaryMessageCount={forkBoundaryMessageCount}
+            hasMoreBefore={hasMoreBefore}
+            loadingOlder={loadingOlder}
+            olderError={olderError}
+            userMessageOffset={userMessageOffset}
+            onLoadOlder={loadOlder}
+            traceDetailScope={historyKey}
+            onLoadTraceDetails={messagesReady ? loadTraceDetails : undefined}
+            onOpenFilePreview={previewSessionKey ? openFilePreview : undefined}
+            onForkFromMessage={session && onForkChat && !channelSession ? handleForkFromMessage : undefined}
+            quotedUnits={quotedUnits}
+            onQuoteSelection={session ? handleQuoteSelection : undefined}
+          />
+          </SelectionToolbarContext.Provider>
+          </LinkPreviewProvider>
+          </ExecSessionCommandsContext.Provider>
+            </MessageEditingProvider>
+          </McpCatalogContext.Provider>
+          </FileActionsProvider>
+        </FilePreviewAvailabilityProvider>
+      </div>
+      {headerPortalTarget && headerActive
+        ? createPortal(threadHeader, headerPortalTarget)
+        : null}
+      {actionsPortalTarget && headerActive && !hideHeader
+        ? createPortal(threadHeaderActions, actionsPortalTarget)
+        : null}
+      {goalPortalTarget && goalElement && headerActive && !hideHeader
+        ? createPortal(goalElement, goalPortalTarget)
+        : null}
+      <ComposerUsagePopover
+        sessionKey={previewSessionKey}
+        context={composerContextUsage}
+        rounds={composerRoundUsage}
+        snapshots={contextGraphSnapshots}
+        hasHistory={hasHistory}
+        forceDrawer={multiplePanes}
+        sidebarHost={contextSidebarHost}
+        open={contextSidebarOpen}
+        onOpenChange={handleContextSidebarOpenChange}
+        onOpenFile={handleOpenFilePreview}
+      >
+        {(renderContextUsage) => createPortal(
+          <div
+            hidden={!composerActive}
+            aria-hidden={!composerActive}
+            data-testid={composerActive ? "active-pane-composer" : undefined}
+            data-active-composer={composerActive || undefined}
+          >
+            {waitingForSession ? null : composer(renderContextUsage)}
+          </div>,
+          composerMount,
+        )}
+      </ComposerUsagePopover>
+      {pane.previewPane}
+    </section>
+    </SubagentTasksProvider>
+  );
+}
